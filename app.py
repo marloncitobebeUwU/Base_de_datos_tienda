@@ -440,16 +440,36 @@ def inicio():
 @app.route("/agregar", methods=["POST"])
 def agregar():
     inicializar_bd()
-    nombre = request.form["nombre"].strip()
+    nombre = " ".join(request.form["nombre"].strip().split())
     precio = float(request.form["precio"])
-    stock = int(request.form["stock"])
+    stock_nuevo = int(request.form["stock"])
 
     with conectar() as conn:
+        existente = conn.execute(
+            "SELECT id, nombre, stock FROM productos WHERE LOWER(nombre) = LOWER(?)",
+            (nombre,),
+        ).fetchone()
+
+        if existente:
+            nuevo_stock = existente["stock"] + stock_nuevo
+            conn.execute(
+                "UPDATE productos SET stock = ?, precio = ? WHERE id = ?",
+                (nuevo_stock, precio, existente["id"]),
+            )
+            conn.commit()
+            return redirect(
+                url_for(
+                    "inicio",
+                    msg=f"Stock actualizado para '{existente['nombre']}': ahora hay {nuevo_stock} uds.",
+                )
+            )
+
         conn.execute(
             "INSERT INTO productos (nombre, precio, stock) VALUES (?, ?, ?)",
-            (nombre, precio, stock),
+            (nombre, precio, stock_nuevo),
         )
         conn.commit()
+
     return redirect(url_for("inicio", msg=f"Producto '{nombre}' agregado correctamente."))
 
 
